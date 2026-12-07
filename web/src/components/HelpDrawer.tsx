@@ -10,6 +10,7 @@ interface Props {
 const STEPS = [
   ['Set what matters', 'Drag each slider. 0 ignores a factor, 10 makes it count most.'],
   ['Add where you can work', 'Pick your industries so counties with jobs in your field rise to the top. Working remotely? Tick the box to skip it.'],
+  ['Pick your lifestyle', 'Weight walkability, transit, climate, sunshine and water. Set the summer and winter temperatures you like.'],
   ['Rule out dealbreakers', 'Uncheck state laws you won’t live with. Those states turn gray.'],
   ['Explore the results', 'Hover the map for a county’s score, or click a county or a top match for the full breakdown.'],
 ]
@@ -18,6 +19,9 @@ const TERMS = [
   ['Match score', 'A weighted average of your factors, from 0 to 100. Only factors you weight above 0 count.'],
   ['Price-to-income', 'Median home value divided by median household income. Lower is more affordable.'],
   ['Regional price parity (RPP)', 'Local prices compared with the U.S. average of 100. 90 means about 10% cheaper.'],
+  ['Walkability index', 'EPA score from 1 to 20 based on intersection density, mixed land use and transit proximity, averaged over where people live.'],
+  ['Transit access', 'Share of residents within a quarter mile of a transit stop, combined with the share who commute by transit.'],
+  ['Climate', 'Average summer daily high (June–August) and winter daily low (December–February), 1991–2020.'],
   ['Job concentration', 'How much of a county’s work is in your industry compared with the nation. Above 1.0 means more than average.'],
   ['Political margin', 'The 2024 presidential vote gap. R+10 means the Republican won by 10 points.'],
 ]
@@ -44,7 +48,7 @@ export default function HelpDrawer({ onClose, onTour, onQuiz, onMethodology }: P
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" onClick={onQuiz}
               className="min-h-10 rounded-lg bg-accent px-4 font-semibold text-white hover:bg-accent-hover">
-              Retake the 6-question quiz
+              Retake the 8-question quiz
             </button>
             <button type="button" onClick={onTour}
               className="min-h-10 rounded-lg border border-line px-4 font-medium hover:bg-surface-2">

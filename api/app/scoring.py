@@ -16,7 +16,8 @@ INDUSTRIES = ("healthcare", "tech", "education", "manufacturing", "finance", "go
 Industry = Literal["healthcare", "tech", "education", "manufacturing", "finance", "government",
                    "construction", "energy", "hospitality", "retail", "logistics"]
 
-METRICS = ("affordability", "cost_of_living", "age", "politics", "jobs")
+METRICS = ("affordability", "cost_of_living", "age", "politics", "jobs",
+           "walkability", "transit", "climate", "sunshine", "water")
 
 # Politics thresholds (fraction of total vote; 0.20 = 20-point margin).
 LEAN_THRESHOLD = 0.20   # red/blue: margin at or beyond this scores 1.0
@@ -30,12 +31,20 @@ class Weights(BaseModel):
     age: float = Field(0, ge=0, le=10)
     politics: float = Field(0, ge=0, le=10)
     jobs: float = Field(0, ge=0, le=10)
+    walkability: float = Field(0, ge=0, le=10)
+    transit: float = Field(0, ge=0, le=10)
+    climate: float = Field(0, ge=0, le=10)
+    sunshine: float = Field(0, ge=0, le=10)
+    water: float = Field(0, ge=0, le=10)
 
 
 class Targets(BaseModel):
     age: float = Field(38, ge=18, le=80)
     age_tolerance: float = Field(10, gt=0, le=40)
     lean: Lean = "purple"
+    summer_high: float = Field(85, ge=50, le=110)   # avg Jun-Aug daily high, deg F
+    winter_low: float = Field(30, ge=-20, le=70)    # avg Dec-Feb daily low, deg F
+    climate_tolerance: float = Field(10, gt=0, le=40)
 
 
 class Dealbreakers(BaseModel):
@@ -71,6 +80,12 @@ class County:
     margin_rep: float | None
     norm_affordability: float | None
     norm_cost_of_living: float | None
+    norm_walkability: float | None = None
+    norm_transit: float | None = None
+    norm_sunshine: float | None = None
+    norm_water: float | None = None
+    summer_high_f: float | None = None
+    winter_low_f: float | None = None
     # industry -> {"count": 0..1, "concentration": 0..1, "pay": 0..1} (values may be None)
     jobs: dict[str, dict[str, float | None]] = field(default_factory=dict, compare=False, hash=False)
 
@@ -92,6 +107,13 @@ def politics_score(margin_rep: float | None, lean: Lean) -> float | None:
         return clamp01(1 - abs(margin_rep) / PURPLE_FALLOFF)
     m = margin_rep if lean == "red" else -margin_rep
     return clamp01(1 - (LEAN_THRESHOLD - m) / LEAN_FALLOFF)
+
+
+def climate_score(summer_high: float | None, winter_low: float | None, t: Targets) -> float | None:
+    """Mean closeness of summer highs and winter lows to their targets; 0 at +/- tolerance."""
+    parts = [clamp01(1 - abs(v - target) / t.climate_tolerance)
+             for v, target in ((summer_high, t.summer_high), (winter_low, t.winter_low)) if v is not None]
+    return sum(parts) / len(parts) if parts else None
 
 
 def jobs_score(jobs: dict[str, dict[str, float | None]], j: Jobs) -> float | None:
@@ -126,6 +148,11 @@ def components(c: County, p: Preferences) -> dict[str, float | None]:
         "age": age_score(c.median_age, p.targets),
         "politics": politics_score(c.margin_rep, p.targets.lean),
         "jobs": jobs_score(c.jobs, p.jobs),
+        "walkability": c.norm_walkability,
+        "transit": c.norm_transit,
+        "climate": climate_score(c.summer_high_f, c.winter_low_f, p.targets),
+        "sunshine": c.norm_sunshine,
+        "water": c.norm_water,
     }
 
 

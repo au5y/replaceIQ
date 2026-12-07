@@ -31,7 +31,7 @@ docker compose up -d --build
 
 Open `http://localhost:8080` (or `WEB_PORT`).
 
-The first ETL run downloads about 150 MB into `data/raw/` (cached afterward). Set `FORCE_DOWNLOAD=true` to refresh.
+The first ETL run downloads about 575 MB (425 MB of it is the EPA walkability geodatabase) into `data/raw/` (cached afterward). Set `FORCE_DOWNLOAD=true` to refresh.
 
 ## Data sources
 
@@ -42,6 +42,11 @@ The first ETL run downloads about 150 MB into `data/raw/` (cached afterward). Se
 | Political lean | 2024 county presidential returns | County | Default: tonmcg GitHub CSV; MIT file used if present (see below) |
 | Current home value | Zillow ZHVI | County | Display only, not scored |
 | Jobs by industry | BLS QCEW annual averages (`data.bls.gov` open-data CSVs) | County | 11 industries; jobs, pay, 1-yr change, concentration |
+| Walkability, transit stop access | EPA National Walkability Index (Smart Location Database, 2021) | Block group → county, population-weighted | 2010 block groups |
+| Commute mode | ACS B08301 | County | Transit, walk/bike, work from home |
+| Climate | NOAA nClimDiv county normals, 1991–2020 | County | Summer high, winter low, precipitation |
+| Sunshine | NASA POWER climatology (cloud amount) | 0.5° grid at each county's interior point | Cached in `data/raw/nasa_power_cloud.json` |
+| Water area | Census Gazetteer | County | Share of total area |
 | Map | Census cartographic boundaries 1:20M | County / state | Converted to GeoJSON by the ETL |
 | State policy | `data/state_policies.csv` | State | Hand-maintained |
 
@@ -65,6 +70,9 @@ Harvard Dataverse requires a guestbook form, so it can't be fetched unattended. 
    - Cost of living: percentile rank of RPP (inverted)
    - Median age: `1 - |age - target| / tolerance`, clamped
    - Political lean: red/blue = 1 at ≥20-pt margin for that side, 0 at 20 pts the other way; swing = 1 at tie, 0 at ±25
+   - Walkability, sunshine, lakes & coast: percentile rank of the raw value
+   - Public transit: mean of percentile ranks of stop access and transit commute share
+   - Climate: mean of `1 - |summer high - target| / tolerance` and the same for winter low, clamped
    - Job market: for each chosen industry, the percentile rank of job count, concentration (local share ÷ U.S. share) or average weekly pay; averaged across chosen industries. Industries BLS suppresses for a county score 0. Not scored when "I work remotely" is ticked or no industry is chosen.
 3. `score = Σ(wᵢ·sᵢ) / Σwᵢ × 100`, skipping zero weights and missing data. All-zero weights → 100.
 
@@ -105,13 +113,24 @@ The ETL downloads one QCEW CSV per NAICS sector (about 40 MB total) and stores `
 
 Set `JOBS_ENABLED=false` to skip it, or `QCEW_YEAR` to change the vintage.
 
+## Lifestyle & climate
+
+`etl/relocateiq_etl/lifestyle.py` builds `county_lifestyle`:
+
+- Walk index and transit stop access (residents within 402 m of a stop) from the EPA geodatabase, read with `pyogrio`, population-weighted per county.
+- Summer high = mean of June–August daily highs; winter low = mean of December–February daily lows; both averaged over `NORMALS_START`–`NORMALS_END`.
+- Sunshine = 100 − annual cloud amount from NASA POWER, queried once per 0.5° grid cell.
+- Counties renamed or split since 2010 and Connecticut planning regions borrow the overlapping legacy county's values. nClimDiv files DC under Maryland (code 511); the ETL maps it to 11001.
+
+Set `LIFESTYLE_ENABLED=false` to skip it. Terrain and public land for hiking are planned next.
+
 ## Theme and help
 
 - Light / Dark / System switch in the header. System follows the OS setting live; the choice is saved in `localStorage` (`riq-theme`) and applied before first paint, so there is no flash.
 - Colors are CSS variables in `web/src/index.css`, exposed to Tailwind as `bg-surface`, `text-muted`, `border-line`, etc. The map uses its own light and dark ramps (`MAP_COLORS` in `web/src/format.ts`).
-- First-visit quiz (6 questions, `web/src/components/Quiz.tsx`) sets the initial sliders, industries and dealbreakers; the answer-to-settings mapping is `quizToPrefs` in `web/src/quiz.ts`. It is skipped when the page opens from a shared link, and can be retaken from Help.
+- First-visit quiz (8 questions, `web/src/components/Quiz.tsx`) sets the initial sliders, industries and dealbreakers; the answer-to-settings mapping is `quizToPrefs` in `web/src/quiz.ts`. It is skipped when the page opens from a shared link, and can be retaken from Help.
 - Help drawer (header) with a getting-started guide, terms and a link to Methodology.
-- A 5-step spotlight tour (`web/src/components/Tour.tsx`), offered in a first-visit tip on the map.
+- A 6-step spotlight tour (`web/src/components/Tour.tsx`), offered in a first-visit tip on the map.
 
 ## Sharing
 
@@ -135,6 +154,6 @@ The Vite dev server proxies `/api` to `localhost:8000` and serves map files from
 
 ## Environment variables
 
-See `.env.example`. The API reads `DATABASE_URL`, `CACHE_TTL_SECONDS`, `TOP_N`. The ETL also reads `ACS_YEAR`, `GEO_YEAR`, `CBSA_YEAR`, `ELECTION_YEAR`, `ZILLOW_ENABLED`, `JOBS_ENABLED`, `QCEW_YEAR`, `FORCE_DOWNLOAD`, and per-source URL overrides in `etl/relocateiq_etl/config.py`.
+See `.env.example`. The API reads `DATABASE_URL`, `CACHE_TTL_SECONDS`, `TOP_N`. The ETL also reads `ACS_YEAR`, `GEO_YEAR`, `CBSA_YEAR`, `ELECTION_YEAR`, `ZILLOW_ENABLED`, `JOBS_ENABLED`, `QCEW_YEAR`, `LIFESTYLE_ENABLED`, `NORMALS_START`, `NORMALS_END`, `FORCE_DOWNLOAD`, and per-source URL overrides in `etl/relocateiq_etl/config.py`.
 
 After rerunning the ETL, the API picks up new data within `CACHE_TTL_SECONDS`, or immediately with `docker compose restart api`.

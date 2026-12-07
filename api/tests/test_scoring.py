@@ -104,3 +104,35 @@ def test_jobs_weight_flows_into_total():
 def test_unknown_industry_rejected():
     with pytest.raises(ValueError):
         Jobs(industries=["astronaut"])
+
+
+# ---------------------------------------------------------------- lifestyle & climate
+
+from app.scoring import climate_score  # noqa: E402
+
+
+@pytest.mark.parametrize("hi,lo,expected", [
+    (85, 30, 1.0),      # both on target
+    (95, 30, 0.5),      # summer 10F off (0), winter on (1)
+    (90, 35, 0.5),      # each 5F off
+    (None, 30, 1.0),    # only winter known
+    (None, None, None),
+])
+def test_climate_closeness(hi, lo, expected):
+    assert climate_score(hi, lo, Targets()) == pytest.approx(expected) if expected is not None \
+        else climate_score(hi, lo, Targets()) is None
+
+
+def test_lifestyle_components_flow_into_total():
+    c = county(norm_walkability=0.9, norm_transit=0.7, norm_sunshine=0.2, norm_water=None,
+               summer_high_f=85.0, winter_low_f=30.0)
+    w = Weights(affordability=0, cost_of_living=0, walkability=10, transit=10, climate=10, sunshine=10, water=10)
+    comps = components(c, Preferences(weights=w))
+    assert comps["climate"] == 1.0 and comps["water"] is None
+    # water missing -> skipped; (0.9 + 0.7 + 1.0 + 0.2) / 4
+    assert score_all([c], Preferences(weights=w))["00001"] == 70.0
+
+
+def test_lifestyle_defaults_off():
+    c = county(norm_walkability=0.0, summer_high_f=120.0)
+    assert score_all([c], Preferences())["00001"] == 50.0

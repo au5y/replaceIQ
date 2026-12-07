@@ -21,6 +21,11 @@ export default function MethodologyModal({ onClose }: { onClose: () => void }) {
                 <li><b>Cost of living:</b> BEA Regional Price Parity for the county's metro area (or the state's non-metro portion), as a percentile rank (cheapest = 1).</li>
                 <li><b>Median age:</b> 1 at your target, falling linearly to 0 at ± your tolerance.</li>
                 <li><b>Job market:</b> for each industry you pick, a percentile rank of jobs (count), share of local jobs vs. the U.S. (concentration) or average weekly pay; averaged across your industries. Industries BLS doesn’t publish for a county score 0. Skipped entirely if you work remotely.</li>
+                <li><b>Walkability:</b> EPA National Walkability Index for each block group, weighted by population, as a percentile rank.</li>
+                <li><b>Public transit:</b> average of two percentile ranks: share of residents within ¼ mile of a transit stop (EPA Smart Location Database) and share of workers commuting by transit (ACS).</li>
+                <li><b>Climate:</b> average summer high and winter low (NOAA, 1991–2020). Each is 1 at your target, falling to 0 at ± your tolerance; the two are averaged.</li>
+                <li><b>Sunshine:</b> 100 − average annual cloud cover (NASA POWER), as a percentile rank.</li>
+                <li><b>Lakes &amp; coast:</b> water area as a share of total county area, as a percentile rank.</li>
                 <li><b>Political lean:</b> 2024 presidential margin. <i>Red/Blue:</i> 1 at a 20-point margin or more for your side, falling to 0 at a 20-point margin the other way. <i>Swing:</i> 1 at a tie, 0 at a 25-point margin either way.</li>
               </ul>
             </li>
@@ -47,6 +52,8 @@ export default function MethodologyModal({ onClose }: { onClose: () => void }) {
             <li>Kalawao County, HI votes with Maui County.</li>
             <li>Connecticut uses its nine planning regions (Census county-equivalents since 2022).</li>
             <li>Job figures are BLS QCEW annual averages by county of the workplace, not where workers live. Small counties often have industries withheld for confidentiality; concentration in very small counties can swing on one employer.</li>
+            <li>Walkability and transit stop access come from 2021 EPA data on 2010 block groups. Connecticut planning regions use the old county that mostly overlaps them, as do the few counties renamed or split since 2010.</li>
+            <li>Climate uses NOAA county averages. Sunshine comes from a roughly 50 km grid, so it's coarse within a county. Water area includes Great Lakes and coastal water inside county lines.</li>
             <li>ACS home values are owner estimates averaged over five years; the Zillow figure in county details is newer but isn't used in scoring.</li>
           </ul>
         </section>

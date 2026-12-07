@@ -37,31 +37,35 @@ def fetch(url: str, name: str | None = None) -> Path:
 # ---------------------------------------------------------------- ACS (Census)
 
 ACS_TABLES = {
-    "B25077": ("B25077_E001", "median_home_value"),
-    "B01002": ("B01002_E001", "median_age"),
-    "B01003": ("B01003_E001", "population"),
-    "B19013": ("B19013_E001", "median_household_income"),
+    "B25077": [("B25077_E001", "median_home_value")],
+    "B01002": [("B01002_E001", "median_age")],
+    "B01003": [("B01003_E001", "population")],
+    "B19013": [("B19013_E001", "median_household_income")],
+    # Means of transportation to work (workers 16+)
+    "B08301": [("B08301_E001", "workers"), ("B08301_E010", "commute_transit"), ("B08301_E018", "commute_bike"),
+               ("B08301_E019", "commute_walk"), ("B08301_E021", "commute_home")],
 }
 
 
 def load_acs() -> pd.DataFrame:
     """ACS 5-year table-based summary files (no API key needed)."""
     frames = []
-    for table, (col, out) in ACS_TABLES.items():
+    for table, cols in ACS_TABLES.items():
         fname = f"acsdt5y{config.ACS_YEAR}-{table.lower()}.dat"
         path = fetch(f"{config.ACS_SF_BASE}/{fname}")
         rows = []
         with open(path, encoding="utf-8") as f:
             header = f.readline().rstrip("\n").split("|")
-            idx = header.index(col)
+            idx = [header.index(col) for col, _ in cols]
             for line in f:
                 if not line.startswith("0500000US"):
                     continue
                 parts = line.rstrip("\n").split("|")
-                rows.append((parts[0][9:], parts[idx]))
-        df = pd.DataFrame(rows, columns=["geo_id", out]).set_index("geo_id")
-        df[out] = pd.to_numeric(df[out], errors="coerce")
-        df.loc[df[out] < 0, out] = None  # Census jam values (-666666666 etc.)
+                rows.append([parts[0][9:]] + [parts[i] for i in idx])
+        df = pd.DataFrame(rows, columns=["geo_id"] + [out for _, out in cols]).set_index("geo_id")
+        for _, out in cols:
+            df[out] = pd.to_numeric(df[out], errors="coerce")
+            df.loc[df[out] < 0, out] = None  # Census jam values (-666666666 etc.)
         frames.append(df)
     acs = pd.concat(frames, axis=1).reset_index()
     acs["state_fips"] = acs["geo_id"].str[:2]

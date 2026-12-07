@@ -5,8 +5,10 @@ import { INDUSTRY_LABEL, METRIC_LABEL, METRICS, jobsActive, type Industry, type 
 import { BriefcaseIcon } from './Icons'
 import Modal from './Modal'
 
-type Tab = 'overview' | 'work' | 'living' | 'policy'
-const TABS: [Tab, string][] = [['overview', 'Overview'], ['work', 'Work'], ['living', 'Cost & housing'], ['policy', 'State policy']]
+type Tab = 'overview' | 'work' | 'lifestyle' | 'living' | 'policy'
+const TABS: [Tab, string][] = [
+  ['overview', 'Overview'], ['work', 'Work'], ['lifestyle', 'Lifestyle'], ['living', 'Cost & housing'], ['policy', 'State policy'],
+]
 
 interface Props {
   geoId: string
@@ -71,6 +73,7 @@ export default function CountyModal({ geoId, prefs, onClose }: Props) {
         {error && <p className="text-danger-fg">{error}</p>}
         {detail && bd && tab === 'overview' && <Overview detail={detail} bd={bd} />}
         {detail && tab === 'work' && <Work detail={detail} prefs={prefs} />}
+        {detail && tab === 'lifestyle' && <Lifestyle detail={detail} />}
         {detail && tab === 'living' && <Living detail={detail} />}
         {detail && tab === 'policy' && <Policy detail={detail} />}
       </div>
@@ -199,6 +202,40 @@ function JobRow({ j, mine }: { j: CountyJobs; mine: boolean }) {
   )
 }
 
+function Lifestyle({ detail: d }: { detail: CountyDetail }) {
+  if (d.walk_index === null && d.summer_high_f === null && d.sunny_pct === null)
+    return <p className="text-muted">Lifestyle data hasn’t been loaded. Run the ETL with LIFESTYLE_ENABLED=true.</p>
+  const deg = (n: number | null) => (n === null ? '—' : `${Math.round(n)}°F`)
+  return (
+    <>
+      <section>
+        <h3 className="mb-1 font-semibold">Getting around</h3>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-1">
+          <Stat label="Walkability index (1–20)" value={d.walk_index?.toFixed(1) ?? '—'} sub="Population-weighted, EPA" />
+          <Stat label="Residents within ¼ mile of transit" value={pct(d.transit_stop_access_pct, 0)} />
+          <Stat label="Commute by transit" value={pct(d.transit_commute_pct)} />
+          <Stat label="Commute by walking or bike" value={pct(d.walk_bike_commute_pct)} />
+          <Stat label="Work from home" value={pct(d.work_from_home_pct)} />
+        </div>
+      </section>
+      <section>
+        <h3 className="mb-1 font-semibold">Climate & outdoors</h3>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-1">
+          <Stat label="Summer high (Jun–Aug avg.)" value={deg(d.summer_high_f)} />
+          <Stat label="Winter low (Dec–Feb avg.)" value={deg(d.winter_low_f)} />
+          <Stat label="Precipitation per year" value={d.annual_precip_in === null ? '—' : `${Math.round(d.annual_precip_in)} in`} />
+          <Stat label="Clear-sky share of the year" value={d.sunny_pct === null ? '—' : `${Math.round(d.sunny_pct)}%`} />
+          <Stat label="Water area" value={pct(d.water_pct)} sub="Lakes, rivers and coastal water" />
+        </div>
+      </section>
+      <p className="text-xs text-muted">
+        Sources: EPA National Walkability Index; Census ACS commuting (B08301); NOAA nClimDiv 1991–2020 normals;
+        NASA POWER cloud cover; Census Gazetteer.
+      </p>
+    </>
+  )
+}
+
 function Living({ detail }: { detail: CountyDetail }) {
   return (
     <section className="grid grid-cols-2 gap-x-6 gap-y-1">
@@ -249,6 +286,17 @@ function rawValue(m: Metric, d: CountyDetail) {
       return margin(d.margin_rep)
     case 'jobs':
       return 'See Work tab'
+    case 'walkability':
+      return d.walk_index === null ? '—' : `Index ${d.walk_index.toFixed(1)}`
+    case 'transit':
+      return d.transit_stop_access_pct === null ? '—' : `${pct(d.transit_stop_access_pct, 0)} near a stop`
+    case 'climate':
+      return d.summer_high_f === null ? '—'
+        : `${Math.round(d.summer_high_f)}° / ${d.winter_low_f === null ? '—' : Math.round(d.winter_low_f)}°F`
+    case 'sunshine':
+      return d.sunny_pct === null ? '—' : `${Math.round(d.sunny_pct)}% clear`
+    case 'water':
+      return pct(d.water_pct)
   }
 }
 

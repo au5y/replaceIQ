@@ -70,3 +70,21 @@ CREATE TABLE IF NOT EXISTS county_jobs (
 );
 
 ALTER TABLE counties ADD COLUMN IF NOT EXISTS cbsa_title TEXT;
+
+CREATE TABLE IF NOT EXISTS county_lifestyle (
+    geo_id                  CHAR(5) PRIMARY KEY REFERENCES counties(geo_id) ON DELETE CASCADE,
+    walk_index              DOUBLE PRECISION,  -- EPA National Walkability Index, 1-20, population-weighted
+    transit_stop_access_pct DOUBLE PRECISION,  -- share of residents within 1/4 mile of a transit stop
+    transit_commute_pct     DOUBLE PRECISION,
+    walk_bike_commute_pct   DOUBLE PRECISION,
+    work_from_home_pct      DOUBLE PRECISION,
+    summer_high_f           DOUBLE PRECISION,  -- Jun-Aug average daily high, 1991-2020
+    winter_low_f            DOUBLE PRECISION,  -- Dec-Feb average daily low, 1991-2020
+    annual_precip_in        DOUBLE PRECISION,
+    sunny_pct               DOUBLE PRECISION,  -- 100 - annual cloud cover %
+    water_pct               DOUBLE PRECISION,  -- water share of total county area
+    norm_walkability        DOUBLE PRECISION,
+    norm_transit            DOUBLE PRECISION,
+    norm_sunshine           DOUBLE PRECISION,
+    norm_water              DOUBLE PRECISION
+);

@@ -24,7 +24,11 @@ export type Industry = (typeof INDUSTRIES)[number][0]
 const INDUSTRY_IDS = INDUSTRIES.map(([id]) => id)
 export const INDUSTRY_LABEL = Object.fromEntries(INDUSTRIES) as Record<Industry, string>
 
-export const METRICS = ['affordability', 'cost_of_living', 'age', 'politics', 'jobs'] as const
+export const METRICS = [
+  'affordability', 'cost_of_living', 'age', 'politics', 'jobs',
+  'walkability', 'transit', 'climate', 'sunshine', 'water',
+] as const
+export const LIFESTYLE_METRICS = ['walkability', 'transit', 'climate', 'sunshine', 'water'] as const
 export type Metric = (typeof METRICS)[number]
 
 export const METRIC_LABEL: Record<Metric, string> = {
@@ -33,11 +37,23 @@ export const METRIC_LABEL: Record<Metric, string> = {
   age: 'Median age',
   politics: 'Political lean',
   jobs: 'Job market',
+  walkability: 'Walkability',
+  transit: 'Public transit',
+  climate: 'Climate',
+  sunshine: 'Sunshine',
+  water: 'Lakes & coast',
 }
 
 export interface Preferences {
   weights: Record<Metric, number>
-  targets: { age: number; age_tolerance: number; lean: Lean }
+  targets: {
+    age: number
+    age_tolerance: number
+    lean: Lean
+    summer_high: number
+    winter_low: number
+    climate_tolerance: number
+  }
   jobs: { industries: Industry[]; measure: JobMeasure; remote: boolean }
   dealbreakers: {
     abortion_status: AbortionStatus[]
@@ -48,8 +64,11 @@ export interface Preferences {
 }
 
 export const DEFAULT_PREFS: Preferences = {
-  weights: { affordability: 5, cost_of_living: 5, age: 0, politics: 0, jobs: 0 },
-  targets: { age: 38, age_tolerance: 10, lean: 'purple' },
+  weights: {
+    affordability: 5, cost_of_living: 5, age: 0, politics: 0, jobs: 0,
+    walkability: 0, transit: 0, climate: 0, sunshine: 0, water: 0,
+  },
+  targets: { age: 38, age_tolerance: 10, lean: 'purple', summer_high: 85, winter_low: 30, climate_tolerance: 10 },
   jobs: { industries: [], measure: 'count', remote: false },
   dealbreakers: {
     abortion_status: [...ABORTION],
@@ -65,6 +84,7 @@ export const jobsActive = (p: Preferences) => p.weights.jobs > 0 && !p.jobs.remo
 // Short query keys keep shared URLs readable: ?aff=8&col=5&job=7&ind=healthcare,tech&lean=blue
 const W_KEYS: Record<Metric, string> = {
   affordability: 'aff', cost_of_living: 'col', age: 'age', politics: 'pol', jobs: 'job',
+  walkability: 'walk', transit: 'tr', climate: 'clim', sunshine: 'sun', water: 'wat',
 }
 
 const num = (v: string | null, lo: number, hi: number, d: number) => {
@@ -87,6 +107,9 @@ export function prefsFromQuery(search: string): Preferences {
       age: num(q.get('ta'), 18, 80, d.targets.age),
       age_tolerance: num(q.get('tol'), 2, 40, d.targets.age_tolerance),
       lean: pick(q.get('lean'), ['red', 'blue', 'purple'] as const, d.targets.lean),
+      summer_high: num(q.get('sh'), 50, 110, d.targets.summer_high),
+      winter_low: num(q.get('wl'), -20, 70, d.targets.winter_low),
+      climate_tolerance: num(q.get('ctol'), 2, 40, d.targets.climate_tolerance),
     },
     jobs: {
       industries: list(q.get('ind'), INDUSTRY_IDS, d.jobs.industries),
@@ -104,12 +127,18 @@ export function prefsFromQuery(search: string): Preferences {
 
 export function prefsToQuery(p: Preferences): string {
   const q = new URLSearchParams()
-  for (const m of METRICS) if (m !== 'jobs' || p.weights.jobs > 0) q.set(W_KEYS[m], String(p.weights[m]))
+  const alwaysShown: Metric[] = ['affordability', 'cost_of_living', 'age', 'politics']
+  for (const m of METRICS) if (alwaysShown.includes(m) || p.weights[m] > 0) q.set(W_KEYS[m], String(p.weights[m]))
   if (p.weights.age > 0) {
     q.set('ta', String(p.targets.age))
     q.set('tol', String(p.targets.age_tolerance))
   }
   if (p.weights.politics > 0) q.set('lean', p.targets.lean)
+  if (p.weights.climate > 0) {
+    q.set('sh', String(p.targets.summer_high))
+    q.set('wl', String(p.targets.winter_low))
+    q.set('ctol', String(p.targets.climate_tolerance))
+  }
   if (p.jobs.industries.length) q.set('ind', p.jobs.industries.join(','))
   if (p.jobs.measure !== 'count') q.set('jm', p.jobs.measure)
   if (p.jobs.remote) q.set('remote', '1')

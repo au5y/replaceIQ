@@ -53,6 +53,16 @@ export interface CountyDetail {
   age_verification_law: boolean
   policy_notes: string | null
   cbsa_title: string | null
+  walk_index: number | null
+  transit_stop_access_pct: number | null
+  transit_commute_pct: number | null
+  walk_bike_commute_pct: number | null
+  work_from_home_pct: number | null
+  summer_high_f: number | null
+  winter_low_f: number | null
+  annual_precip_in: number | null
+  sunny_pct: number | null
+  water_pct: number | null
   jobs: CountyJobs[]
 }
 

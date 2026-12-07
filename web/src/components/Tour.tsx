@@ -9,6 +9,7 @@ export interface TourStep {
 export const TOUR: TourStep[] = [
   { target: 'priorities', title: 'Set what matters', body: 'Each slider is a priority. 0 ignores it, 10 makes it count most. The map updates as you drag.' },
   { target: 'jobs', title: 'Where you can work', body: 'Pick the industries you work in. Counties with more of those jobs score higher.' },
+  { target: 'lifestyle', title: 'Lifestyle & climate', body: 'Walkability, transit, weather and water. Turn on Climate to set the temperatures you like.' },
   { target: 'dealbreakers', title: 'Rule out dealbreakers', body: 'Uncheck any state law you won’t live with. Those whole states drop out and turn gray.' },
   { target: 'map', title: 'Read the map', body: 'Stronger blue is a better match; gray is excluded. Hover for a score, click a county for the full breakdown.' },
   { target: 'results', title: 'Your top matches', body: 'The best-scoring counties, ranked. Click one to see why it scored well.' },

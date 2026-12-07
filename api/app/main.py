@@ -24,10 +24,12 @@ _lock = Lock()
 COUNTY_SQL = text("""
     SELECT c.geo_id, c.county_name, s.state_abbr, s.abortion_status, s.gun_law_tier,
            s.permitless_carry, s.age_verification_law, c.median_age, c.margin_rep,
-           n.norm_affordability, n.norm_cost_of_living
+           n.norm_affordability, n.norm_cost_of_living,
+           l.norm_walkability, l.norm_transit, l.norm_sunshine, l.norm_water, l.summer_high_f, l.winter_low_f
     FROM counties c
     JOIN states s USING (state_fips)
     LEFT JOIN county_scores_normalized n USING (geo_id)
+    LEFT JOIN county_lifestyle l USING (geo_id)
 """)
 
 
@@ -90,10 +92,14 @@ def county(geo_id: str):
     with engine.connect() as conn:
         row = conn.execute(text("""
             SELECT c.*, n.price_to_income, n.norm_affordability, n.norm_cost_of_living,
+                   l.walk_index, l.transit_stop_access_pct, l.transit_commute_pct, l.walk_bike_commute_pct,
+                   l.work_from_home_pct, l.summer_high_f, l.winter_low_f, l.annual_precip_in, l.sunny_pct,
+                   l.water_pct, l.norm_walkability, l.norm_transit, l.norm_sunshine, l.norm_water,
                    s.state_name, s.state_abbr, s.abortion_status, s.abortion_detail, s.gun_law_tier,
                    s.permitless_carry, s.age_verification_law, s.rpp_state, s.notes AS policy_notes
             FROM counties c JOIN states s USING (state_fips)
             LEFT JOIN county_scores_normalized n USING (geo_id)
+            LEFT JOIN county_lifestyle l USING (geo_id)
             WHERE c.geo_id = :g"""), {"g": geo_id}).first()
         if row is None:
             raise HTTPException(404, "county not found")

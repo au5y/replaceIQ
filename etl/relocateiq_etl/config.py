@@ -52,6 +52,17 @@ QCEW_YEAR = env("QCEW_YEAR", "2025")
 QCEW_BASE = env("QCEW_BASE", "https://data.bls.gov/cew/data/api")
 JOBS_ENABLED = env("JOBS_ENABLED", "true").lower() == "true"
 
+LIFESTYLE_ENABLED = env("LIFESTYLE_ENABLED", "true").lower() == "true"
+CLIMDIV_BASE = env("CLIMDIV_BASE", "https://www.ncei.noaa.gov/monitoring-content/data/us/climdiv/monthly/current")
+CLIMDIV_VERSION = env("CLIMDIV_VERSION", "")  # blank = newest file listed in CLIMDIV_BASE
+NORMALS_START, NORMALS_END = int(env("NORMALS_START", "1991")), int(env("NORMALS_END", "2020"))
+WALKABILITY_URL = env("WALKABILITY_URL", "https://edg.epa.gov/EPADataCommons/public/OA/WalkabilityIndex.zip")
+GAZETTEER_URL = env(
+    "GAZETTEER_URL",
+    f"https://www2.census.gov/geo/docs/maps-data/data/gazetteer/{GEO_YEAR}_Gazetteer/{GEO_YEAR}_Gaz_counties_national.zip",
+)
+NASA_POWER_URL = env("NASA_POWER_URL", "https://power.larc.nasa.gov/api/temporal/climatology/point")
+
 ZILLOW_ENABLED = env("ZILLOW_ENABLED", "true").lower() == "true"
 ZILLOW_URL = env(
     "ZILLOW_URL",

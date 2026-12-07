@@ -7,7 +7,7 @@ from pathlib import Path
 import pandas as pd
 import psycopg
 
-from . import config, jobs as jobs_src, sources
+from . import config, jobs as jobs_src, lifestyle as lifestyle_src, sources
 
 log = logging.getLogger("relocateiq_etl")
 
@@ -19,7 +19,7 @@ def percentile_score(s: pd.Series, higher_is_better: bool) -> pd.Series:
     return r if higher_is_better else 1 - r
 
 
-def build() -> tuple[pd.DataFrame, pd.DataFrame, list[dict], pd.DataFrame | None]:
+def build() -> tuple[pd.DataFrame, pd.DataFrame, list[dict], pd.DataFrame | None, pd.DataFrame | None]:
     policies = sources.load_policies()
     acs = sources.load_acs()
     names = sources.load_geometry()
@@ -80,10 +80,24 @@ def build() -> tuple[pd.DataFrame, pd.DataFrame, list[dict], pd.DataFrame | None
         jobs = jobs_src.load_jobs(c["geo_id"], dict(zip(cbsa["geo_id"], cbsa["cbsa"])))
         meta.append({"key": "jobs", "name": "BLS Quarterly Census of Employment and Wages (QCEW), annual averages",
                      "url": "https://www.bls.gov/cew/", "vintage": config.QCEW_YEAR})
+    lifestyle = None
+    if config.LIFESTYLE_ENABLED:
+        lifestyle = lifestyle_src.load_lifestyle(c)
+        meta += [
+            {"key": "walkability", "name": "EPA National Walkability Index (with transit-stop distance)",
+             "url": "https://www.epa.gov/smartgrowth/smart-location-mapping", "vintage": "2021"},
+            {"key": "climate", "name": "NOAA nClimDiv county temperature and precipitation",
+             "url": "https://www.ncei.noaa.gov/access/monitoring/climate-at-a-glance/county/",
+             "vintage": f"{config.NORMALS_START}-{config.NORMALS_END} averages"},
+            {"key": "sunshine", "name": "NASA POWER cloud-cover climatology",
+             "url": "https://power.larc.nasa.gov/", "vintage": "long-term average"},
+            {"key": "gazetteer", "name": "Census Gazetteer (land and water area)",
+             "url": config.GAZETTEER_URL, "vintage": config.GEO_YEAR},
+        ]
     if zillow_month:
         meta.append({"key": "zillow", "name": "Zillow Home Value Index (ZHVI), mid-tier, smoothed (display only)",
                      "url": "https://www.zillow.com/research/data/", "vintage": zillow_month})
-    return c, states, meta, jobs
+    return c, states, meta, jobs, lifestyle
 
 
 def _none(v):
@@ -94,11 +108,12 @@ def _int(v):
     return None if pd.isna(v) else int(round(v))
 
 
-def load(c: pd.DataFrame, states: pd.DataFrame, meta: list[dict], jobs: pd.DataFrame | None) -> None:
+def load(c: pd.DataFrame, states: pd.DataFrame, meta: list[dict], jobs: pd.DataFrame | None,
+         lifestyle: pd.DataFrame | None) -> None:
     schema = (Path(__file__).parent / "schema.sql").read_text()
     with psycopg.connect(config.DATABASE_URL) as conn, conn.cursor() as cur:
         cur.execute(schema)
-        cur.execute("TRUNCATE county_jobs, industries, county_scores_normalized, counties, states, data_sources")
+        cur.execute("TRUNCATE county_lifestyle, county_jobs, industries, county_scores_normalized, counties, states, data_sources")
         cur.executemany(
             """INSERT INTO states VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
             [(r.state_fips, r.state_name, r.state_abbr, r.abortion_status, _none(r.abortion_detail),
@@ -130,6 +145,14 @@ def load(c: pd.DataFrame, states: pd.DataFrame, meta: list[dict], jobs: pd.DataF
                 [(r.geo_id, r.industry, _int(r.jobs), _int(r.weekly_wage), _none(r.pct_chg_1yr), _none(r.lq),
                   _int(r.metro_jobs), bool(r.partial), bool(r.suppressed), _none(r.norm_count),
                   _none(r.norm_concentration), _none(r.norm_pay)) for r in jobs.itertuples()],
+            )
+        if lifestyle is not None:
+            cols = ["geo_id", "walk_index", "transit_stop_access_pct", "transit_commute_pct", "walk_bike_commute_pct",
+                    "work_from_home_pct", "summer_high_f", "winter_low_f", "annual_precip_in", "sunny_pct",
+                    "water_pct", "norm_walkability", "norm_transit", "norm_sunshine", "norm_water"]
+            cur.executemany(
+                f"INSERT INTO county_lifestyle ({','.join(cols)}) VALUES ({','.join(['%s'] * len(cols))})",
+                [tuple(_none(v) for v in row) for row in lifestyle[cols].itertuples(index=False)],
             )
     log.info("loaded %d states, %d counties, %d county-industry rows",
              len(states), len(c), 0 if jobs is None else len(jobs))

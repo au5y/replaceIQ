@@ -3,3 +3,4 @@ openpyxl==3.1.*
 pyshp==3.0.*
 requests==2.32.*
 psycopg[binary]==3.2.*
+pyogrio==0.11.*

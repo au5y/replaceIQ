@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { cap } from '../format'
 import {
-  ABORTION, GUN_TIERS, INDUSTRIES, METRIC_LABEL,
+  ABORTION, GUN_TIERS, INDUSTRIES, LIFESTYLE_METRICS, METRIC_LABEL,
   type Industry, type JobMeasure, type Lean, type Metric, type Preferences, type TriState,
 } from '../prefs'
 
@@ -17,7 +17,16 @@ const HINT: Record<Exclude<Metric, 'jobs'>, string> = {
   cost_of_living: 'Everyday prices vs. the U.S. average',
   age: 'How close the median age is to your target',
   politics: '2024 presidential vote margin',
+  walkability: 'EPA walkability index: street grid, mixed uses, transit',
+  transit: 'Residents near a stop, and how many commute by transit',
+  climate: 'How close summer highs and winter lows are to yours',
+  sunshine: 'Share of the year with clear skies',
+  water: 'Lakes, rivers and coastline as a share of the county',
 }
+
+const CLIMATE_PRESETS: [string, number, number][] = [
+  ['Hot', 92, 45], ['Warm', 88, 38], ['Four seasons', 84, 22], ['Cool', 76, 25],
+]
 
 export default function Controls({ prefs, onChange }: Props) {
   const [moreDeals, setMoreDeals] = useState(false)
@@ -100,7 +109,43 @@ export default function Controls({ prefs, onChange }: Props) {
         {jobsNoIndustry && <Notice>Pick at least one industry for the job market to count.</Notice>}
       </Step>
 
-      <Step n={3} title="Dealbreakers" subtitle="Uncheck anything you won’t live with. Those states turn gray." tour="dealbreakers">
+      <Step n={3} title="Lifestyle & climate" subtitle="Getting around, weather and the outdoors." tour="lifestyle">
+        {LIFESTYLE_METRICS.map((m) => (
+          <div key={m}>
+            <Slider id={`w-${m}`} label={METRIC_LABEL[m]} value={prefs.weights[m]} onChange={(v) => setWeight(m, v)} />
+            <p className="text-xs text-muted">{HINT[m]}</p>
+            {m === 'climate' && prefs.weights.climate > 0 && (
+              <div className="mt-2 space-y-2.5 rounded-lg bg-surface-2 p-2.5 text-xs">
+                <div role="group" aria-label="Climate presets" className="flex flex-wrap gap-1.5">
+                  {CLIMATE_PRESETS.map(([label, hi, lo]) => {
+                    const on = prefs.targets.summer_high === hi && prefs.targets.winter_low === lo
+                    return (
+                      <button key={label} type="button" aria-pressed={on}
+                        onClick={() => onChange({ ...prefs, targets: { ...prefs.targets, summer_high: hi, winter_low: lo } })}
+                        className={`min-h-7 rounded-full border px-2.5 ${on
+                          ? 'border-accent-fg bg-accent-soft font-medium text-accent-fg'
+                          : 'border-line bg-surface text-ink hover:bg-surface-2'}`}>
+                        {label}
+                      </button>
+                    )
+                  })}
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <NumberField label="Summer high" value={prefs.targets.summer_high} min={50} max={110}
+                    onChange={(v) => setTarget('summer_high', v)} />
+                  <NumberField label="Winter low" value={prefs.targets.winter_low} min={-20} max={70}
+                    onChange={(v) => setTarget('winter_low', v)} />
+                  <NumberField label="± tolerance" value={prefs.targets.climate_tolerance} min={2} max={40}
+                    onChange={(v) => setTarget('climate_tolerance', v)} />
+                </div>
+                <p className="text-muted">Degrees °F. Daily highs averaged over Jun–Aug, lows over Dec–Feb.</p>
+              </div>
+            )}
+          </div>
+        ))}
+      </Step>
+
+      <Step n={4} title="Dealbreakers" subtitle="Uncheck anything you won’t live with. Those states turn gray." tour="dealbreakers">
         <Fieldset legend="Abortion access">
           {ABORTION.map((s) => (
             <Check key={s} label={cap(s)} checked={prefs.dealbreakers.abortion_status.includes(s)}

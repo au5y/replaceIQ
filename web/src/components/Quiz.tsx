@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { INDUSTRIES, type Industry, type Preferences } from '../prefs'
 import {
   EMPTY_ANSWERS, quizToPrefs,
-  type AbortionPref, type AvPref, type Community, type GunPref, type Importance, type Politics,
+  type AbortionPref, type AvPref, type ClimatePref, type Community, type Getaround, type YesAny, type GunPref, type Importance, type Politics,
   type QuizAnswers, type WorkStyle,
 } from '../quiz'
 import Modal from './Modal'
@@ -19,7 +19,7 @@ const IMPORTANCE: [Importance, string, string][] = [
   ['none', 'Not a factor', 'Leave it out'],
 ]
 
-const TOTAL = 6
+const TOTAL = 8
 
 export default function Quiz({ onFinish, onSkip }: Props) {
   const [step, setStep] = useState(0)
@@ -80,6 +80,32 @@ export default function Quiz({ onFinish, onSkip }: Props) {
         ['any', 'Doesn’t matter', 'Leave it out'],
       ]} />
     </Question>,
+    <Question key="climate" title="What climate do you want?"
+      hint="Matched on average summer highs and winter lows, 1991–2020.">
+      <Choices<ClimatePref> name="climate" value={a.climate} onChange={(v) => set('climate', v)} options={[
+        ['hot', 'Hot', 'Summers in the 90s, mild winters'],
+        ['warm', 'Warm', 'Hot summers, rare freezes'],
+        ['seasons', 'Four seasons', 'Warm summers, snowy winters'],
+        ['cool', 'Cool', 'Mild summers'],
+        ['any', 'Doesn’t matter', 'Leave it out'],
+      ]} />
+      <div className="mt-4">
+        <Choices<YesAny> name="sunshine" label="Lots of sunshine?" compact value={a.sunshine}
+          onChange={(v) => set('sunshine', v)} options={[['any', 'No preference', ''], ['yes', 'Yes, sunny skies', '']]} />
+      </div>
+    </Question>,
+    <Question key="getaround" title="How do you want to get around?"
+      hint="Uses EPA walkability scores, transit stop access and how people commute.">
+      <Choices<Getaround> name="getaround" value={a.getaround} onChange={(v) => set('getaround', v)} options={[
+        ['car', 'Driving is fine', 'Leave it out'],
+        ['walk', 'Walkable', 'Shops and errands on foot'],
+        ['transit', 'Reliable public transit', 'Live without a car'],
+      ]} />
+      <div className="mt-4">
+        <Choices<YesAny> name="water" label="Near lakes, rivers or the coast?" compact value={a.water}
+          onChange={(v) => set('water', v)} options={[['any', 'No preference', ''], ['yes', 'Yes, near water', '']]} />
+      </div>
+    </Question>,
     <Question key="deals" title="Any state laws that are dealbreakers?"
       hint="States that don’t match are removed entirely. “No preference” keeps every state.">
       <div className="space-y-4">
@@ -101,7 +127,7 @@ export default function Quiz({ onFinish, onSkip }: Props) {
   return (
     <Modal label="Quick start quiz" onClose={onSkip} title={
       <div>
-        <h2 className="text-lg font-semibold">Find your fit in 6 questions</h2>
+        <h2 className="text-lg font-semibold">Find your fit in 8 questions</h2>
         <p className="text-sm text-muted">Your answers set the sliders. You can change anything afterward.</p>
       </div>
     }>
