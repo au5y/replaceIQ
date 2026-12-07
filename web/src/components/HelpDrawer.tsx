@@ -3,6 +3,7 @@ import Modal from './Modal'
 interface Props {
   onClose: () => void
   onTour: () => void
+  onQuiz: () => void
   onMethodology: () => void
 }
 
@@ -21,7 +22,7 @@ const TERMS = [
   ['Political margin', 'The 2024 presidential vote gap. R+10 means the Republican won by 10 points.'],
 ]
 
-export default function HelpDrawer({ onClose, onTour, onMethodology }: Props) {
+export default function HelpDrawer({ onClose, onTour, onQuiz, onMethodology }: Props) {
   return (
     <Modal variant="right" label="Help" onClose={onClose} title={<h2 className="text-xl font-bold">Help</h2>}>
       <div className="space-y-7 px-5 py-5 text-sm">
@@ -40,10 +41,16 @@ export default function HelpDrawer({ onClose, onTour, onMethodology }: Props) {
               </li>
             ))}
           </ol>
-          <button type="button" onClick={onTour}
-            className="mt-4 min-h-10 rounded-lg bg-accent px-4 font-semibold text-white hover:bg-accent-hover">
-            Take the 60-second tour
-          </button>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" onClick={onQuiz}
+              className="min-h-10 rounded-lg bg-accent px-4 font-semibold text-white hover:bg-accent-hover">
+              Retake the 6-question quiz
+            </button>
+            <button type="button" onClick={onTour}
+              className="min-h-10 rounded-lg border border-line px-4 font-medium hover:bg-surface-2">
+              Take the 60-second tour
+            </button>
+          </div>
         </section>
 
         <section>

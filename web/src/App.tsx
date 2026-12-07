@@ -6,6 +6,7 @@ import Controls from './components/Controls'
 import HelpDrawer from './components/HelpDrawer'
 import { CloseIcon, HelpIcon, InfoIcon, MonitorIcon, MoonIcon, PinIcon, SunIcon } from './components/Icons'
 import MethodologyModal from './components/MethodologyModal'
+import Quiz from './components/Quiz'
 import TopList from './components/TopList'
 import Tour from './components/Tour'
 import { DEFAULT_PREFS, prefsFromQuery, prefsToQuery, type Preferences } from './prefs'
@@ -13,6 +14,12 @@ import { useTheme, type ThemeMode } from './theme'
 import { useDebounced } from './useDebounced'
 
 const TIP_KEY = 'riq-tip-dismissed'
+const QUIZ_KEY = 'riq-quiz-done'
+
+// First visit, and not arriving via a shared link that already carries settings.
+const showQuizFirst = () => {
+  try { return !window.location.search && !localStorage.getItem(QUIZ_KEY) } catch { return false }
+}
 
 export default function App() {
   const [prefs, setPrefs] = useState<Preferences>(() => prefsFromQuery(window.location.search))
@@ -21,7 +28,7 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
-  const [panel, setPanel] = useState<'help' | 'method' | 'tour' | null>(null)
+  const [panel, setPanel] = useState<'help' | 'method' | 'tour' | 'quiz' | null>(() => (showQuizFirst() ? 'quiz' : null))
   const [copied, setCopied] = useState(false)
   const [tip, setTip] = useState(() => {
     try { return !localStorage.getItem(TIP_KEY) } catch { return true }
@@ -52,6 +59,11 @@ export default function App() {
   const dismissTip = () => {
     setTip(false)
     try { localStorage.setItem(TIP_KEY, '1') } catch { /* ignore */ }
+  }
+  const closeQuiz = (p?: Preferences) => {
+    if (p) setPrefs(p)
+    setPanel(null)
+    try { localStorage.setItem(QUIZ_KEY, '1') } catch { /* ignore */ }
   }
   const startTour = () => {
     dismissTip()
@@ -136,10 +148,12 @@ export default function App() {
 
       {selected && <CountyModal geoId={selected} prefs={debounced} onClose={() => setSelected(null)} />}
       {panel === 'help' && (
-        <HelpDrawer onClose={() => setPanel(null)} onTour={startTour} onMethodology={() => setPanel('method')} />
+        <HelpDrawer onClose={() => setPanel(null)} onTour={startTour} onQuiz={() => setPanel('quiz')}
+          onMethodology={() => setPanel('method')} />
       )}
       {panel === 'method' && <MethodologyModal onClose={() => setPanel(null)} />}
       {panel === 'tour' && <Tour onClose={() => setPanel(null)} />}
+      {panel === 'quiz' && <Quiz onFinish={(p) => closeQuiz(p)} onSkip={() => closeQuiz()} />}
     </div>
   )
 }

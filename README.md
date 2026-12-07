@@ -109,6 +109,7 @@ Set `JOBS_ENABLED=false` to skip it, or `QCEW_YEAR` to change the vintage.
 
 - Light / Dark / System switch in the header. System follows the OS setting live; the choice is saved in `localStorage` (`riq-theme`) and applied before first paint, so there is no flash.
 - Colors are CSS variables in `web/src/index.css`, exposed to Tailwind as `bg-surface`, `text-muted`, `border-line`, etc. The map uses its own light and dark ramps (`MAP_COLORS` in `web/src/format.ts`).
+- First-visit quiz (6 questions, `web/src/components/Quiz.tsx`) sets the initial sliders, industries and dealbreakers; the answer-to-settings mapping is `quizToPrefs` in `web/src/quiz.ts`. It is skipped when the page opens from a shared link, and can be retaken from Help.
 - Help drawer (header) with a getting-started guide, terms and a link to Methodology.
 - A 5-step spotlight tour (`web/src/components/Tour.tsx`), offered in a first-visit tip on the map.
 
