@@ -24,10 +24,10 @@ export default function TopList({ top, prefs, selected, onSelect }: Props) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2 border-b border-neutral-200 px-4 py-2 text-xs">
-        <label htmlFor="sort" className="text-neutral-600">Sort</label>
+      <div className="flex items-center gap-2 border-b border-line px-4 py-2 text-xs">
+        <label htmlFor="sort" className="text-muted">Sort</label>
         <select id="sort" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}
-          className="rounded border border-neutral-300 bg-white px-1.5 py-1">
+          className="rounded-md border border-line bg-surface px-1.5 py-1 text-ink">
           <option value="score">Match score</option>
           <option value="name">Name</option>
           {active.map((m) => (
@@ -41,12 +41,12 @@ export default function TopList({ top, prefs, selected, onSelect }: Props) {
             <button
               type="button"
               onClick={() => onSelect(t.geo_id)}
-              className={`grid w-full grid-cols-[2rem_1fr_auto] items-center gap-2 border-b border-neutral-100 px-4 py-2 text-left text-sm hover:bg-neutral-50 ${selected === t.geo_id ? 'bg-blue-50' : ''}`}
+              className={`grid w-full grid-cols-[2rem_1fr_auto] items-center gap-2 border-b border-line px-4 py-2.5 text-left text-sm hover:bg-surface-2 ${selected === t.geo_id ? 'bg-accent-soft' : ''}`}
             >
-              <span className="tabular-nums text-neutral-400">{t.rank}</span>
+              <span className="tabular-nums text-muted">{t.rank}</span>
               <span className="min-w-0">
                 <span className="block truncate font-medium">{t.name}</span>
-                <span className="block text-xs text-neutral-500">{t.state}</span>
+                <span className="block text-xs text-muted">{t.state}</span>
               </span>
               <span className="text-right">
                 <span className="block font-semibold tabular-nums">{t.score.toFixed(0)}%</span>
@@ -56,7 +56,7 @@ export default function TopList({ top, prefs, selected, onSelect }: Props) {
           </li>
         ))}
         {rows.length === 0 && (
-          <li className="p-4 text-sm text-neutral-500">No counties pass your dealbreakers.</li>
+          <li className="p-4 text-sm text-muted">No counties pass your dealbreakers.</li>
         )}
       </ol>
     </div>
@@ -68,8 +68,8 @@ function MiniBars({ comps, active }: { comps: TopCounty['components']; active: M
     <span className="mt-0.5 flex justify-end gap-0.5" aria-hidden>
       {active.map((m) => (
         <span key={m} title={`${METRIC_LABEL[m]}: ${comps[m] === null ? 'no data' : Math.round(comps[m]! * 100)}`}
-          className="relative inline-block h-3 w-1.5 overflow-hidden rounded-sm bg-neutral-200">
-          <span className="absolute bottom-0 left-0 w-full bg-[#338ced]" style={{ height: `${(comps[m] ?? 0) * 100}%` }} />
+          className="relative inline-block h-3 w-1.5 overflow-hidden rounded-sm bg-surface-2 ring-1 ring-line ring-inset">
+          <span className="absolute bottom-0 left-0 w-full bg-accent" style={{ height: `${(comps[m] ?? 0) * 100}%` }} />
         </span>
       ))}
     </span>

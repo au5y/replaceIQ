@@ -7,7 +7,7 @@ from pathlib import Path
 import pandas as pd
 import psycopg
 
-from . import config, sources
+from . import config, jobs as jobs_src, sources
 
 log = logging.getLogger("relocateiq_etl")
 
@@ -19,18 +19,20 @@ def percentile_score(s: pd.Series, higher_is_better: bool) -> pd.Series:
     return r if higher_is_better else 1 - r
 
 
-def build() -> tuple[pd.DataFrame, pd.DataFrame, list[dict]]:
+def build() -> tuple[pd.DataFrame, pd.DataFrame, list[dict], pd.DataFrame | None]:
     policies = sources.load_policies()
     acs = sources.load_acs()
     names = sources.load_geometry()
     rpp, state_rpp = sources.load_rpp(acs["geo_id"])
     election, election_src = sources.load_election(acs["geo_id"])
     zillow, zillow_month = sources.load_zillow()
+    cbsa = sources.load_cbsa()
 
     c = (acs.merge(names, on="geo_id", how="left")
             .merge(rpp, on="geo_id", how="left")
             .merge(election, on="geo_id", how="left")
-            .merge(zillow, on="geo_id", how="left"))
+            .merge(zillow, on="geo_id", how="left")
+            .merge(cbsa[["geo_id", "cbsa_title"]], on="geo_id", how="left"))
 
     missing_name = c["county_name"].isna()
     if missing_name.any():
@@ -73,10 +75,15 @@ def build() -> tuple[pd.DataFrame, pd.DataFrame, list[dict]]:
                 "https://www.freespeechcoalition.com/age-verification-bills",
          "vintage": pd.Timestamp(Path(config.POLICIES_CSV).stat().st_mtime, unit="s").strftime("%Y-%m-%d")},
     ]
+    jobs = None
+    if config.JOBS_ENABLED:
+        jobs = jobs_src.load_jobs(c["geo_id"], dict(zip(cbsa["geo_id"], cbsa["cbsa"])))
+        meta.append({"key": "jobs", "name": "BLS Quarterly Census of Employment and Wages (QCEW), annual averages",
+                     "url": "https://www.bls.gov/cew/", "vintage": config.QCEW_YEAR})
     if zillow_month:
         meta.append({"key": "zillow", "name": "Zillow Home Value Index (ZHVI), mid-tier, smoothed (display only)",
                      "url": "https://www.zillow.com/research/data/", "vintage": zillow_month})
-    return c, states, meta
+    return c, states, meta, jobs
 
 
 def _none(v):
@@ -87,11 +94,11 @@ def _int(v):
     return None if pd.isna(v) else int(round(v))
 
 
-def load(c: pd.DataFrame, states: pd.DataFrame, meta: list[dict]) -> None:
+def load(c: pd.DataFrame, states: pd.DataFrame, meta: list[dict], jobs: pd.DataFrame | None) -> None:
     schema = (Path(__file__).parent / "schema.sql").read_text()
     with psycopg.connect(config.DATABASE_URL) as conn, conn.cursor() as cur:
         cur.execute(schema)
-        cur.execute("TRUNCATE county_scores_normalized, counties, states, data_sources")
+        cur.execute("TRUNCATE county_jobs, industries, county_scores_normalized, counties, states, data_sources")
         cur.executemany(
             """INSERT INTO states VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
             [(r.state_fips, r.state_name, r.state_abbr, r.abortion_status, _none(r.abortion_detail),
@@ -99,11 +106,11 @@ def load(c: pd.DataFrame, states: pd.DataFrame, meta: list[dict]) -> None:
               _none(r.rpp_state), _none(r.notes)) for r in states.itertuples()],
         )
         cur.executemany(
-            """INSERT INTO counties VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+            """INSERT INTO counties VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
             [(r.geo_id, r.state_fips, r.county_name, _int(r.population), _int(r.median_home_value),
               _int(r.median_household_income), _none(r.median_age), _int(r.zhvi_home_value),
               _none(r.rpp), _none(r.rpp_area), _none(r.dem_pct), _none(r.rep_pct),
-              _none(r.margin_rep), _none(r.election_note)) for r in c.itertuples()],
+              _none(r.margin_rep), _none(r.election_note), _none(r.cbsa_title)) for r in c.itertuples()],
         )
         cur.executemany(
             "INSERT INTO county_scores_normalized VALUES (%s,%s,%s,%s)",
@@ -114,13 +121,23 @@ def load(c: pd.DataFrame, states: pd.DataFrame, meta: list[dict]) -> None:
             "INSERT INTO data_sources (key, name, url, vintage) VALUES (%(key)s,%(name)s,%(url)s,%(vintage)s)",
             meta,
         )
-    log.info("loaded %d states, %d counties", len(states), len(c))
+        if jobs is not None:
+            cur.executemany("INSERT INTO industries VALUES (%s,%s,%s)",
+                            [(k, label, "+".join(codes) or "gov ownership")
+                             for k, (label, codes) in jobs_src.INDUSTRIES.items()])
+            cur.executemany(
+                "INSERT INTO county_jobs VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                [(r.geo_id, r.industry, _int(r.jobs), _int(r.weekly_wage), _none(r.pct_chg_1yr), _none(r.lq),
+                  _int(r.metro_jobs), bool(r.partial), bool(r.suppressed), _none(r.norm_count),
+                  _none(r.norm_concentration), _none(r.norm_pay)) for r in jobs.itertuples()],
+            )
+    log.info("loaded %d states, %d counties, %d county-industry rows",
+             len(states), len(c), 0 if jobs is None else len(jobs))
 
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)-7s %(message)s")
-    c, states, meta = build()
-    load(c, states, meta)
+    load(*build())
 
 
 if __name__ == "__main__":

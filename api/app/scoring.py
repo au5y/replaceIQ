@@ -1,7 +1,7 @@
 """Pure scoring functions. No I/O, so they're trivially testable."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -10,8 +10,13 @@ AbortionStatus = Literal["protected", "legal", "restricted", "banned"]
 GunTier = Literal["strict", "moderate", "permissive"]
 TriState = Literal["any", "yes", "no"]
 Lean = Literal["red", "blue", "purple"]
+JobMeasure = Literal["count", "concentration", "pay"]
+INDUSTRIES = ("healthcare", "tech", "education", "manufacturing", "finance", "government",
+              "construction", "energy", "hospitality", "retail", "logistics")
+Industry = Literal["healthcare", "tech", "education", "manufacturing", "finance", "government",
+                   "construction", "energy", "hospitality", "retail", "logistics"]
 
-METRICS = ("affordability", "cost_of_living", "age", "politics")
+METRICS = ("affordability", "cost_of_living", "age", "politics", "jobs")
 
 # Politics thresholds (fraction of total vote; 0.20 = 20-point margin).
 LEAN_THRESHOLD = 0.20   # red/blue: margin at or beyond this scores 1.0
@@ -24,6 +29,7 @@ class Weights(BaseModel):
     cost_of_living: float = Field(5, ge=0, le=10)
     age: float = Field(0, ge=0, le=10)
     politics: float = Field(0, ge=0, le=10)
+    jobs: float = Field(0, ge=0, le=10)
 
 
 class Targets(BaseModel):
@@ -39,9 +45,16 @@ class Dealbreakers(BaseModel):
     age_verification_law: TriState = "any"
 
 
+class Jobs(BaseModel):
+    industries: list[Industry] = Field(default_factory=list)
+    measure: JobMeasure = "count"
+    remote: bool = False
+
+
 class Preferences(BaseModel):
     weights: Weights = Field(default_factory=Weights)
     targets: Targets = Field(default_factory=Targets)
+    jobs: Jobs = Field(default_factory=Jobs)
     dealbreakers: Dealbreakers = Field(default_factory=Dealbreakers)
 
 
@@ -58,6 +71,8 @@ class County:
     margin_rep: float | None
     norm_affordability: float | None
     norm_cost_of_living: float | None
+    # industry -> {"count": 0..1, "concentration": 0..1, "pay": 0..1} (values may be None)
+    jobs: dict[str, dict[str, float | None]] = field(default_factory=dict, compare=False, hash=False)
 
 
 def clamp01(x: float) -> float:
@@ -79,6 +94,18 @@ def politics_score(margin_rep: float | None, lean: Lean) -> float | None:
     return clamp01(1 - (LEAN_THRESHOLD - m) / LEAN_FALLOFF)
 
 
+def jobs_score(jobs: dict[str, dict[str, float | None]], j: Jobs) -> float | None:
+    """Mean of the chosen measure's percentile across the chosen industries. None = not scored.
+
+    No published BLS figure (suppressed: very few employers) scores 0, so a county can't
+    rank high on jobs by having no job data.
+    """
+    if j.remote or not j.industries:
+        return None
+    vals = [jobs.get(ind, {}).get(j.measure) or 0.0 for ind in j.industries]
+    return sum(vals) / len(vals)
+
+
 def _tri(value: bool, rule: TriState) -> bool:
     return rule == "any" or (rule == "yes") == value
 
@@ -98,6 +125,7 @@ def components(c: County, p: Preferences) -> dict[str, float | None]:
         "cost_of_living": c.norm_cost_of_living,
         "age": age_score(c.median_age, p.targets),
         "politics": politics_score(c.margin_rep, p.targets.lean),
+        "jobs": jobs_score(c.jobs, p.jobs),
     }
 
 

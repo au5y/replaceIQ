@@ -147,6 +147,18 @@ def _read_bea_zip(url: str, prefix: str) -> pd.DataFrame:
     return df[["GeoFIPS", "GeoName", "rpp", "rpp_year"]]
 
 
+def load_cbsa() -> pd.DataFrame:
+    """County -> CBSA (metropolitan and micropolitan) from OMB delineations."""
+    d = pd.read_excel(fetch(config.CBSA_URL), header=2, dtype=str)
+    d = d.dropna(subset=["FIPS State Code", "FIPS County Code"])
+    return pd.DataFrame({
+        "geo_id": d["FIPS State Code"] + d["FIPS County Code"],
+        "cbsa": d["CBSA Code"],
+        "cbsa_title": d["CBSA Title"],
+        "metro": d["Metropolitan/Micropolitan Statistical Area"] == "Metropolitan Statistical Area",
+    })
+
+
 def load_rpp(geo_ids: pd.Series) -> tuple[pd.DataFrame, pd.DataFrame]:
     """County RPP = its metro area's RPP, else the state's non-metro portion.
 
@@ -156,11 +168,9 @@ def load_rpp(geo_ids: pd.Series) -> tuple[pd.DataFrame, pd.DataFrame]:
     portion = _read_bea_zip(config.BEA_PORTION_RPP_URL, "PARPP").set_index("GeoFIPS")
     state = _read_bea_zip(config.BEA_STATE_RPP_URL, "SARPP")
 
-    cbsa = pd.read_excel(fetch(config.CBSA_URL), header=2, dtype=str)
-    cbsa = cbsa.dropna(subset=["FIPS State Code", "FIPS County Code"])
-    cbsa = cbsa[cbsa["Metropolitan/Micropolitan Statistical Area"] == "Metropolitan Statistical Area"]
-    cbsa["geo_id"] = cbsa["FIPS State Code"] + cbsa["FIPS County Code"]
-    county_to_msa = dict(zip(cbsa["geo_id"], cbsa["CBSA Code"]))
+    cbsa = load_cbsa()
+    cbsa = cbsa[cbsa["metro"]]
+    county_to_msa = dict(zip(cbsa["geo_id"], cbsa["cbsa"]))
 
     rows = []
     for gid in geo_ids:

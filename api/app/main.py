@@ -7,6 +7,8 @@ from threading import Lock
 from fastapi import FastAPI, HTTPException
 from sqlalchemy import create_engine, text
 
+from collections import defaultdict
+
 from .scoring import County, Preferences, components, passes, score_all, weighted
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://relocateiq:relocateiq@localhost:5432/relocateiq")
@@ -29,12 +31,19 @@ COUNTY_SQL = text("""
 """)
 
 
+JOBS_SQL = text("SELECT geo_id, industry, norm_count, norm_concentration, norm_pay FROM county_jobs")
+
+
 def counties() -> tuple[list[County], dict[str, County]]:
     """~3k rows held in memory; scoring them in Python takes a few ms."""
     with _lock:
         if time.monotonic() - _cache["at"] > CACHE_TTL or not _cache["counties"]:
             with engine.connect() as conn:
-                rows = [County(**r._mapping) for r in conn.execute(COUNTY_SQL)]
+                jobs: dict[str, dict] = defaultdict(dict)
+                for r in conn.execute(JOBS_SQL):
+                    jobs[r.geo_id][r.industry] = {"count": r.norm_count, "concentration": r.norm_concentration,
+                                                  "pay": r.norm_pay}
+                rows = [County(**r._mapping, jobs=jobs.get(r.geo_id, {})) for r in conn.execute(COUNTY_SQL)]
             _cache.update(at=time.monotonic(), counties=rows, by_id={c.geo_id: c for c in rows})
         return _cache["counties"], _cache["by_id"]
 
@@ -54,7 +63,8 @@ def meta():
         states = [dict(r._mapping) for r in conn.execute(text(
             "SELECT state_fips, state_abbr, state_name, abortion_status, gun_law_tier, permitless_carry, "
             "age_verification_law FROM states ORDER BY state_name"))]
-    return {"sources": sources, "states": states}
+        industries = [dict(r._mapping) for r in conn.execute(text("SELECT id, label, naics FROM industries"))]
+    return {"sources": sources, "states": states, "industries": industries}
 
 
 @app.post("/api/score")
@@ -85,9 +95,14 @@ def county(geo_id: str):
             FROM counties c JOIN states s USING (state_fips)
             LEFT JOIN county_scores_normalized n USING (geo_id)
             WHERE c.geo_id = :g"""), {"g": geo_id}).first()
-    if row is None:
-        raise HTTPException(404, "county not found")
-    return dict(row._mapping)
+        if row is None:
+            raise HTTPException(404, "county not found")
+        jobs = [dict(r._mapping) for r in conn.execute(text("""
+            SELECT j.industry, i.label, j.jobs, j.weekly_wage, j.pct_chg_1yr, j.lq, j.metro_jobs,
+                   j.partial, j.suppressed
+            FROM county_jobs j JOIN industries i ON i.id = j.industry
+            WHERE j.geo_id = :g ORDER BY i.label"""), {"g": geo_id})]
+    return {**row._mapping, "jobs": jobs}
 
 
 @app.post("/api/county/{geo_id}/breakdown")

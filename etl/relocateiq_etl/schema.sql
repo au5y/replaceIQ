@@ -45,3 +45,28 @@ CREATE TABLE IF NOT EXISTS data_sources (
     vintage   TEXT,
     loaded_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS industries (
+    id    TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    naics TEXT NOT NULL
+);
+
+-- BLS QCEW annual averages. jobs is NULL when BLS suppressed every piece (few employers).
+CREATE TABLE IF NOT EXISTS county_jobs (
+    geo_id             CHAR(5) NOT NULL REFERENCES counties(geo_id) ON DELETE CASCADE,
+    industry           TEXT NOT NULL REFERENCES industries(id),
+    jobs               INTEGER,
+    weekly_wage        INTEGER,
+    pct_chg_1yr        DOUBLE PRECISION,
+    lq                 DOUBLE PRECISION,
+    metro_jobs         INTEGER,
+    partial            BOOLEAN NOT NULL DEFAULT FALSE,
+    suppressed         BOOLEAN NOT NULL DEFAULT FALSE,
+    norm_count         DOUBLE PRECISION,
+    norm_concentration DOUBLE PRECISION,
+    norm_pay           DOUBLE PRECISION,
+    PRIMARY KEY (geo_id, industry)
+);
+
+ALTER TABLE counties ADD COLUMN IF NOT EXISTS cbsa_title TEXT;

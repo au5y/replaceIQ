@@ -48,6 +48,10 @@ ELECTION_CSV_URL = env(
     "2024_US_County_Level_Presidential_Results.csv",
 )
 
+QCEW_YEAR = env("QCEW_YEAR", "2025")
+QCEW_BASE = env("QCEW_BASE", "https://data.bls.gov/cew/data/api")
+JOBS_ENABLED = env("JOBS_ENABLED", "true").lower() == "true"
+
 ZILLOW_ENABLED = env("ZILLOW_ENABLED", "true").lower() == "true"
 ZILLOW_URL = env(
     "ZILLOW_URL",

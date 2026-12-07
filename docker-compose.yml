@@ -29,6 +29,8 @@ services:
       CBSA_YEAR: ${CBSA_YEAR}
       ELECTION_YEAR: ${ELECTION_YEAR}
       ZILLOW_ENABLED: ${ZILLOW_ENABLED}
+      JOBS_ENABLED: ${JOBS_ENABLED:-true}
+      QCEW_YEAR: ${QCEW_YEAR:-2025}
       FORCE_DOWNLOAD: ${FORCE_DOWNLOAD:-false}
     volumes:
       - ./data:/data

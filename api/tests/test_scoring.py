@@ -68,3 +68,39 @@ def test_dealbreakers_exclude():
 def test_empty_allowed_list_excludes_everything():
     p = Preferences(dealbreakers=Dealbreakers(gun_law_tier=[]))
     assert all(v is None for v in score_all([county()], p).values())
+
+
+from app.scoring import Jobs, components, jobs_score  # noqa: E402
+
+JOBS = {
+    "healthcare": {"count": 0.8, "concentration": 0.4, "pay": None},
+    "tech": {"count": 0.2, "concentration": None, "pay": 0.6},
+}
+
+
+def test_jobs_average_of_selected_industries():
+    assert jobs_score(JOBS, Jobs(industries=["healthcare", "tech"])) == pytest.approx(0.5)
+
+
+def test_jobs_missing_values_score_zero():
+    assert jobs_score(JOBS, Jobs(industries=["healthcare", "tech"], measure="concentration")) == pytest.approx(0.2)
+    assert jobs_score(JOBS, Jobs(industries=["healthcare"], measure="pay")) == 0.0
+    assert jobs_score({}, Jobs(industries=["energy"])) == 0.0
+
+
+def test_jobs_not_scored_when_remote_or_no_industries():
+    assert jobs_score(JOBS, Jobs(industries=["healthcare"], remote=True)) is None
+    assert jobs_score(JOBS, Jobs()) is None
+
+
+def test_jobs_weight_flows_into_total():
+    c = county(jobs=JOBS)
+    p = Preferences(weights=Weights(affordability=0, cost_of_living=0, jobs=10),
+                    jobs=Jobs(industries=["healthcare"]))
+    assert components(c, p)["jobs"] == 0.8
+    assert score_all([c], p)["00001"] == 80.0
+
+
+def test_unknown_industry_rejected():
+    with pytest.raises(ValueError):
+        Jobs(industries=["astronaut"])

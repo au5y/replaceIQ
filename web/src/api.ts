@@ -17,6 +17,18 @@ export interface ScoreResponse {
   excluded: number
 }
 
+export interface CountyJobs {
+  industry: string
+  label: string
+  jobs: number | null
+  weekly_wage: number | null
+  pct_chg_1yr: number | null
+  lq: number | null
+  metro_jobs: number | null
+  partial: boolean
+  suppressed: boolean
+}
+
 export interface CountyDetail {
   geo_id: string
   county_name: string
@@ -40,6 +52,8 @@ export interface CountyDetail {
   permitless_carry: boolean
   age_verification_law: boolean
   policy_notes: string | null
+  cbsa_title: string | null
+  jobs: CountyJobs[]
 }
 
 export interface Breakdown {
