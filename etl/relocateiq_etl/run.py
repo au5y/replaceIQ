@@ -1,0 +1,127 @@
+"""Master ETL: python -m relocateiq_etl.run"""
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+import pandas as pd
+import psycopg
+
+from . import config, sources
+
+log = logging.getLogger("relocateiq_etl")
+
+
+def percentile_score(s: pd.Series, higher_is_better: bool) -> pd.Series:
+    """Percentile rank in 0..1. Robust to outliers, unlike min-max."""
+    r = s.rank(pct=True, method="average")
+    r = (r - r.min()) / (r.max() - r.min())
+    return r if higher_is_better else 1 - r
+
+
+def build() -> tuple[pd.DataFrame, pd.DataFrame, list[dict]]:
+    policies = sources.load_policies()
+    acs = sources.load_acs()
+    names = sources.load_geometry()
+    rpp, state_rpp = sources.load_rpp(acs["geo_id"])
+    election, election_src = sources.load_election(acs["geo_id"])
+    zillow, zillow_month = sources.load_zillow()
+
+    c = (acs.merge(names, on="geo_id", how="left")
+            .merge(rpp, on="geo_id", how="left")
+            .merge(election, on="geo_id", how="left")
+            .merge(zillow, on="geo_id", how="left"))
+
+    missing_name = c["county_name"].isna()
+    if missing_name.any():
+        log.warning("no geometry for %s", c.loc[missing_name, "geo_id"].tolist())
+        c = c[~missing_name]
+    no_vote = c["margin_rep"].isna()
+    if no_vote.any():
+        log.warning("no election result for %d counties: %s", no_vote.sum(), c.loc[no_vote, "geo_id"].tolist())
+    unmatched = set(election["geo_id"]) - set(c["geo_id"])
+    if unmatched:
+        log.warning("election geo_ids with no ACS county: %s", sorted(unmatched))
+
+    c["price_to_income"] = c["median_home_value"] / c["median_household_income"]
+    c["norm_affordability"] = percentile_score(c["price_to_income"], higher_is_better=False)
+    c["norm_cost_of_living"] = percentile_score(c["rpp"], higher_is_better=False)
+
+    states = policies.merge(state_rpp, on="state_fips", how="left")
+    missing_states = set(c["state_fips"]) - set(states["state_fips"])
+    if missing_states:
+        raise SystemExit(f"state_policies.csv is missing states: {sorted(missing_states)}")
+
+    rpp_year = c["rpp_year"].dropna().iloc[0]
+    meta = [
+        {"key": "acs", "name": "U.S. Census Bureau, ACS 5-Year Estimates (B25077, B01002, B01003, B19013)",
+         "url": config.ACS_SF_BASE, "vintage": f"{int(config.ACS_YEAR) - 4}-{config.ACS_YEAR}"},
+        {"key": "rpp", "name": "BEA Regional Price Parities (metro areas; state non-metro portions)",
+         "url": "https://www.bea.gov/data/prices-inflation/regional-price-parities-state-and-metro-area",
+         "vintage": rpp_year},
+        {"key": "cbsa", "name": "OMB/Census CBSA delineations (county to metro mapping)",
+         "url": config.CBSA_URL, "vintage": config.CBSA_YEAR},
+        {"key": "election",
+         "name": ("MIT Election Data and Science Lab, County Presidential Returns" if election_src == "mit"
+                  else "County presidential returns (tonmcg/US_County_Level_Election_Results_08-24)"),
+         "url": ("https://doi.org/10.7910/DVN/VOQCHQ" if election_src == "mit" else config.ELECTION_CSV_URL),
+         "vintage": config.ELECTION_YEAR},
+        {"key": "geometry", "name": "Census cartographic boundary files, 1:20M",
+         "url": config.GEO_COUNTY_URL, "vintage": config.GEO_YEAR},
+        {"key": "policies", "name": "Curated state policy table (state_policies.csv)",
+         "url": "https://www.guttmacher.org/state-policy ; https://giffords.org/lawcenter/gun-laws/ ; "
+                "https://www.freespeechcoalition.com/age-verification-bills",
+         "vintage": pd.Timestamp(Path(config.POLICIES_CSV).stat().st_mtime, unit="s").strftime("%Y-%m-%d")},
+    ]
+    if zillow_month:
+        meta.append({"key": "zillow", "name": "Zillow Home Value Index (ZHVI), mid-tier, smoothed (display only)",
+                     "url": "https://www.zillow.com/research/data/", "vintage": zillow_month})
+    return c, states, meta
+
+
+def _none(v):
+    return None if pd.isna(v) else v
+
+
+def _int(v):
+    return None if pd.isna(v) else int(round(v))
+
+
+def load(c: pd.DataFrame, states: pd.DataFrame, meta: list[dict]) -> None:
+    schema = (Path(__file__).parent / "schema.sql").read_text()
+    with psycopg.connect(config.DATABASE_URL) as conn, conn.cursor() as cur:
+        cur.execute(schema)
+        cur.execute("TRUNCATE county_scores_normalized, counties, states, data_sources")
+        cur.executemany(
+            """INSERT INTO states VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+            [(r.state_fips, r.state_name, r.state_abbr, r.abortion_status, _none(r.abortion_detail),
+              r.gun_law_tier, bool(r.permitless_carry), bool(r.age_verification_law),
+              _none(r.rpp_state), _none(r.notes)) for r in states.itertuples()],
+        )
+        cur.executemany(
+            """INSERT INTO counties VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+            [(r.geo_id, r.state_fips, r.county_name, _int(r.population), _int(r.median_home_value),
+              _int(r.median_household_income), _none(r.median_age), _int(r.zhvi_home_value),
+              _none(r.rpp), _none(r.rpp_area), _none(r.dem_pct), _none(r.rep_pct),
+              _none(r.margin_rep), _none(r.election_note)) for r in c.itertuples()],
+        )
+        cur.executemany(
+            "INSERT INTO county_scores_normalized VALUES (%s,%s,%s,%s)",
+            [(r.geo_id, _none(r.price_to_income), _none(r.norm_affordability), _none(r.norm_cost_of_living))
+             for r in c.itertuples()],
+        )
+        cur.executemany(
+            "INSERT INTO data_sources (key, name, url, vintage) VALUES (%(key)s,%(name)s,%(url)s,%(vintage)s)",
+            meta,
+        )
+    log.info("loaded %d states, %d counties", len(states), len(c))
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)-7s %(message)s")
+    c, states, meta = build()
+    load(c, states, meta)
+
+
+if __name__ == "__main__":
+    main()
