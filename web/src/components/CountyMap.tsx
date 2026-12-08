@@ -155,7 +155,7 @@ export default function CountyMap({ scores, selected, dark, onSelect }: Props) {
 function Legend({ colors }: { colors: MapColors }) {
   const gradient = `linear-gradient(to right, ${colors.ramp.map(([v, c]) => `${c} ${v}%`).join(', ')})`
   return (
-    <div className="absolute bottom-6 left-4 rounded-lg border border-line bg-surface/95 px-3 py-2 text-xs shadow-sm">
+    <div className="absolute left-3 top-3 rounded-lg lg:bottom-6 lg:left-4 lg:top-auto border border-line bg-surface/95 px-3 py-2 text-xs shadow-sm">
       <div className="mb-1 font-semibold">Match score</div>
       <div className="h-2.5 w-48 rounded-sm" style={{ background: gradient }} />
       <div className="mt-0.5 flex w-48 justify-between tabular-nums text-muted">

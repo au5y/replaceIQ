@@ -85,7 +85,28 @@ function Overview({ detail, bd }: { detail: CountyDetail; bd: Breakdown }) {
   return (
     <section>
       <h3 className="mb-2 font-semibold">Why it scored this way</h3>
-      <table className="w-full">
+      <ul className="sm:hidden">
+        {METRICS.map((m) => {
+          const s = bd.components[m]
+          const w = bd.weights[m]
+          return (
+            <li key={m} className={`border-b border-line py-2.5 ${w === 0 ? 'text-muted' : ''}`}>
+              <div className="flex justify-between gap-3">
+                <span className="font-medium">{METRIC_LABEL[m]}</span>
+                <span className="text-right tabular-nums text-muted">{rawValue(m, detail)}</span>
+              </div>
+              <div className="mt-1.5 flex items-center gap-2.5">
+                <span className="w-16 text-xs text-muted">Weight {w}</span>
+                <div className="h-2 flex-1 overflow-hidden rounded-sm bg-surface-2 ring-1 ring-line ring-inset">
+                  <div className={`h-full rounded-sm ${w === 0 ? 'bg-muted/40' : 'bg-accent'}`} style={{ width: `${(s ?? 0) * 100}%` }} />
+                </div>
+                <span className="w-8 text-right font-semibold tabular-nums">{s === null ? '—' : Math.round(s * 100)}</span>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      <table className="hidden w-full sm:table">
         <thead className="text-left text-xs text-muted">
           <tr>
             <th className="pb-1.5 font-normal">Factor</th>

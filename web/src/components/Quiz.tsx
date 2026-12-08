@@ -124,8 +124,23 @@ export default function Quiz({ onFinish, onSkip }: Props) {
     </Question>,
   ]
 
+  const footer = (
+    <div className="flex items-center gap-2 px-5 py-3 sm:py-4">
+      <button type="button" onClick={onSkip} className="mr-auto min-h-11 text-sm text-muted hover:text-ink">Skip quiz</button>
+      {step > 0 && (
+        <button type="button" onClick={() => setStep(step - 1)}
+          className="min-h-12 sm:min-h-10 rounded-lg border border-line px-4 text-sm hover:bg-surface-2">Back</button>
+      )}
+      <button type="button" disabled={needsIndustry}
+        onClick={() => (last ? onFinish(quizToPrefs(a)) : setStep(step + 1))}
+        className="min-h-12 flex-1 rounded-lg bg-accent px-5 sm:min-h-10 sm:flex-none text-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-50">
+        {last ? 'See my matches' : 'Next'}
+      </button>
+    </div>
+  )
+
   return (
-    <Modal label="Quick start quiz" onClose={onSkip} title={
+    <Modal label="Quick start quiz" onClose={onSkip} footer={footer} title={
       <div>
         <h2 className="text-lg font-semibold">Find your fit in 8 questions</h2>
         <p className="text-sm text-muted">Your answers set the sliders. You can change anything afterward.</p>
@@ -141,18 +156,6 @@ export default function Quiz({ onFinish, onSkip }: Props) {
         </div>
       </div>
       <div className="px-5 py-5">{questions[step]}</div>
-      <div className="flex items-center gap-2 border-t border-line px-5 py-4">
-        <button type="button" onClick={onSkip} className="mr-auto text-sm text-muted hover:text-ink">Skip quiz</button>
-        {step > 0 && (
-          <button type="button" onClick={() => setStep(step - 1)}
-            className="min-h-10 rounded-lg border border-line px-4 text-sm hover:bg-surface-2">Back</button>
-        )}
-        <button type="button" disabled={needsIndustry}
-          onClick={() => (last ? onFinish(quizToPrefs(a)) : setStep(step + 1))}
-          className="min-h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-hover disabled:opacity-50">
-          {last ? 'See my matches' : 'Next'}
-        </button>
-      </div>
     </Modal>
   )
 }

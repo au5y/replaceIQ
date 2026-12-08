@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import Modal from './Modal'
 
 interface Props {
@@ -5,6 +6,8 @@ interface Props {
   onTour: () => void
   onQuiz: () => void
   onMethodology: () => void
+  /** Theme switch, shown here on phones where the header has no room for it. */
+  themeSwitch?: ReactNode
 }
 
 const STEPS = [
@@ -26,12 +29,18 @@ const TERMS = [
   ['Political margin', 'The 2024 presidential vote gap. R+10 means the Republican won by 10 points.'],
 ]
 
-export default function HelpDrawer({ onClose, onTour, onQuiz, onMethodology }: Props) {
+export default function HelpDrawer({ onClose, onTour, onQuiz, onMethodology, themeSwitch }: Props) {
   return (
     <Modal variant="right" label="Help" onClose={onClose} title={<h2 className="text-xl font-bold">Help</h2>}>
       <div className="space-y-7 px-5 py-5 text-sm">
+        {themeSwitch && (
+          <section className="flex items-center justify-between gap-3 lg:hidden">
+            <h3 className="font-semibold">Appearance</h3>
+            {themeSwitch}
+          </section>
+        )}
         <section>
-          <h3 className="mb-3 font-semibold">Get started in 4 steps</h3>
+          <h3 className="mb-3 font-semibold">Get started in {STEPS.length} steps</h3>
           <ol className="space-y-3">
             {STEPS.map(([t, body], i) => (
               <li key={t} className="grid grid-cols-[1.75rem_1fr] gap-2.5">
@@ -47,11 +56,11 @@ export default function HelpDrawer({ onClose, onTour, onQuiz, onMethodology }: P
           </ol>
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" onClick={onQuiz}
-              className="min-h-10 rounded-lg bg-accent px-4 font-semibold text-white hover:bg-accent-hover">
+              className="min-h-11 rounded-lg bg-accent px-4 lg:min-h-10 font-semibold text-white hover:bg-accent-hover">
               Retake the 8-question quiz
             </button>
             <button type="button" onClick={onTour}
-              className="min-h-10 rounded-lg border border-line px-4 font-medium hover:bg-surface-2">
+              className="hidden min-h-10 rounded-lg lg:block border border-line px-4 font-medium hover:bg-surface-2">
               Take the 60-second tour
             </button>
           </div>

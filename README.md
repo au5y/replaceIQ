@@ -132,6 +132,10 @@ Set `LIFESTYLE_ENABLED=false` to skip it. Terrain and public land for hiking are
 - Help drawer (header) with a getting-started guide, terms and a link to Methodology.
 - A 6-step spotlight tour (`web/src/components/Tour.tsx`), offered in a first-visit tip on the map.
 
+## Phones and tablets
+
+Below 1024px the three desktop columns become three tabs in a bottom bar: Preferences, Map and Matches. The map fills the screen with a card for the #1 match. Preferences shows one step at a time with a pinned "Show matches" button. County details and the quiz open as full-height bottom sheets with their buttons pinned. The theme switch moves into Help. Desktop is unchanged.
+
 ## Sharing
 
 Every change is written to the URL (e.g. `?aff=8&col=5&pol=6&lean=blue&job=7&ind=healthcare,tech&ab=protected,legal`). The Share button copies it.

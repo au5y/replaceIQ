@@ -8,7 +8,12 @@ import {
 interface Props {
   prefs: Preferences
   onChange: (p: Preferences) => void
+  /** Phone layout: show only this step (1-4). Omit to show all. */
+  activeStep?: number
 }
+
+/** Short step names for the phone step tabs. */
+export const STEP_TITLES = ['Priorities', 'Work', 'Lifestyle', 'State laws'] as const
 
 const LIVING: Exclude<Metric, 'jobs'>[] = ['affordability', 'cost_of_living', 'age', 'politics']
 
@@ -28,7 +33,7 @@ const CLIMATE_PRESETS: [string, number, number][] = [
   ['Hot', 92, 45], ['Warm', 88, 38], ['Four seasons', 84, 22], ['Cool', 76, 25],
 ]
 
-export default function Controls({ prefs, onChange }: Props) {
+export default function Controls({ prefs, onChange, activeStep }: Props) {
   const [moreDeals, setMoreDeals] = useState(false)
   const setWeight = (m: Metric, v: number) => onChange({ ...prefs, weights: { ...prefs.weights, [m]: v } })
   const setTarget = <K extends keyof Preferences['targets']>(k: K, v: Preferences['targets'][K]) =>
@@ -49,9 +54,11 @@ export default function Controls({ prefs, onChange }: Props) {
   const allZero = Object.values(prefs.weights).every((w) => w === 0)
   const jobsNoIndustry = prefs.weights.jobs > 0 && !prefs.jobs.remote && prefs.jobs.industries.length === 0
 
+  const show = (n: number) => activeStep === undefined || activeStep === n
+
   return (
     <div className="space-y-6">
-      <Step n={1} title="What matters to you" subtitle="0 ignores a factor, 10 makes it count most." tour="priorities">
+      {show(1) && <Step n={1} title="What matters to you" subtitle="0 ignores a factor, 10 makes it count most." tour="priorities">
         {LIVING.map((m) => (
           <div key={m}>
             <Slider id={`w-${m}`} label={METRIC_LABEL[m]} value={prefs.weights[m]} onChange={(v) => setWeight(m, v)} />
@@ -73,9 +80,9 @@ export default function Controls({ prefs, onChange }: Props) {
             )}
           </div>
         ))}
-      </Step>
+      </Step>}
 
-      <Step n={2} title="Where you can work" subtitle="Pick your industries. Counties with more of that work score higher."
+      {show(2) && <Step n={2} title="Where you can work" subtitle="Pick your industries. Counties with more of that work score higher."
         tour="jobs" boxed>
         <div role="group" aria-label="Industries" className="flex flex-wrap gap-1.5">
           {INDUSTRIES.map(([id, label]) => {
@@ -107,9 +114,9 @@ export default function Controls({ prefs, onChange }: Props) {
           I work remotely, skip job scoring
         </label>
         {jobsNoIndustry && <Notice>Pick at least one industry for the job market to count.</Notice>}
-      </Step>
+      </Step>}
 
-      <Step n={3} title="Lifestyle & climate" subtitle="Getting around, weather and the outdoors." tour="lifestyle">
+      {show(3) && <Step n={3} title="Lifestyle & climate" subtitle="Getting around, weather and the outdoors." tour="lifestyle">
         {LIFESTYLE_METRICS.map((m) => (
           <div key={m}>
             <Slider id={`w-${m}`} label={METRIC_LABEL[m]} value={prefs.weights[m]} onChange={(v) => setWeight(m, v)} />
@@ -143,9 +150,9 @@ export default function Controls({ prefs, onChange }: Props) {
             )}
           </div>
         ))}
-      </Step>
+      </Step>}
 
-      <Step n={4} title="Dealbreakers" subtitle="Uncheck anything you won’t live with. Those states turn gray." tour="dealbreakers">
+      {show(4) && <Step n={4} title="Dealbreakers" subtitle="Uncheck anything you won’t live with. Those states turn gray." tour="dealbreakers">
         <Fieldset legend="Abortion access">
           {ABORTION.map((s) => (
             <Check key={s} label={cap(s)} checked={prefs.dealbreakers.abortion_status.includes(s)}
@@ -170,7 +177,7 @@ export default function Controls({ prefs, onChange }: Props) {
           className="self-start text-sm font-medium text-accent-fg hover:underline">
           {moreDeals ? 'Show fewer dealbreakers' : 'Show 3 more dealbreakers'}
         </button>
-      </Step>
+      </Step>}
 
       {allZero && <Notice>All priorities are 0, so every county that passes your dealbreakers scores 100%.</Notice>}
     </div>
